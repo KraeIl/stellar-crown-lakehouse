@@ -30,7 +30,8 @@ def fixture_data(lake, *, end=13):
             elif url == PTAX:
                 stamp = datetime.strptime(params["@dataCotacao"].strip("'"), "%m-%d-%Y")
                 payload = {"value": [] if stamp.day not in (9, 13) else [
-                    {"tipoBoletim": "Fechamento", "cotacaoCompra": 4.99, "cotacaoVenda": 5.0,
+                    {"tipoBoletim": "Fechamento PTAX" if stamp.day == 13 else "Fechamento",
+                     "cotacaoCompra": 4.99, "cotacaoVenda": 5.0,
                      "dataHoraCotacao": f"{stamp:%Y-%m-%d} 13:00:00"}]}
             elif url.endswith("/prices"):
                 payload = {"results": [
@@ -249,3 +250,23 @@ def test_gold_reads_class_silver(tmp_path):
         assert {"SCR", "TWM", "PTAX"} <= set(comparison.columns)
         assert set(risk_return(frame, "market_price_brl").colecao) == {"SCR", "TWM"}
     assert not lake.keys("gold/group_id=23473")
+
+
+def test_real_ptax_closing_label(tmp_path):
+    lake = LocalLake(tmp_path)
+    fixture_data(lake, end=9)
+    day = date(2026, 12, 11)
+    path = f"raw/bcb_ptax/{PARTITION}/data={day}/cotacao.json"
+    response = {"value": [
+        {"cotacaoCompra": 5.7338, "cotacaoVenda": 5.7344,
+         "dataHoraCotacao": "2026-12-11 13:09:20.040156", "tipoBoletim": "Intermediário"},
+        {"cotacaoCompra": 5.7401, "cotacaoVenda": 5.7407,
+         "dataHoraCotacao": "2026-12-11 13:09:20.232493", "tipoBoletim": "Fechamento PTAX"},
+    ]}
+    lake.put(path, json.dumps(response).encode(), immutable=True)
+    rebuild_silver(lake)
+    table = pq.read_table(pa.BufferReader(lake.read(f"silver/cambio_diario/{PARTITION}/cambio.parquet")))
+    closing = next(row for row in table.to_pylist() if row["data"] == day)
+    assert closing["boletim"] == "Fechamento"
+    assert closing["cotacao_venda"] == 5.7407
+    assert closing["chave_raw"] == path

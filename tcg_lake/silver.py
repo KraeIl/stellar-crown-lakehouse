@@ -172,7 +172,7 @@ def rebuild_silver(lake: Lake) -> None:
             continue
         day = day_from_key(key)
         rows = json.loads(lake.read(key))["value"]
-        closes = [row for row in rows if not isinstance(row, dict) or row.get("tipoBoletim") == "Fechamento"]
+        closes = [row for row in rows if not isinstance(row, dict) or row.get("tipoBoletim") in {"Fechamento", "Fechamento PTAX"}]
 
         def closing(row):
             stamp = datetime.fromisoformat(row["dataHoraCotacao"])
