@@ -1,0 +1,12 @@
+Validação local em 11/12/2026
+Python 3.12.16; dependências fixadas em requirements.txt e requirements-dev.txt.
+pytest -ra: 11 passaram, 1 ignorado (test_minio_conditional_write_and_rebuild, Docker indisponível).
+VCR: resposta pública TCGCSV gravada em 11/12/2026, HTTP 200, 336 preços, transação reproduzida sem rede; reexecução não repetiu GET.
+Clone limpo antes da correção de PTAX: 10 passaram, 1 ignorado; demo gerou 17 Parquets; dashboard abriu seis abas e alternou BRL/USD.
+Teste real em armazenamento local em 11/12: catálogo e APIs públicas de PTAX/CDI, preços do cassette de hoje.
+Primeira tentativa: 336 preços, 0 convertidos e 0 carteiras; investigação identificou valor real "Fechamento PTAX" na API do BCB, diferente de "Fechamento".
+Correção aplicada: aceita ambas as formas, normaliza boletim no contrato e inclui teste de regressão.
+Segunda tentativa: 212 produtos, 336 preços, 328 USD não nulos, 328 BRL não nulos, 5 linhas de carteira. Dashboard: seis abas sem exceção.
+Validação dos contratos via DESCRIBE DuckDB ocorre antes de gravar Parquet (incluindo carteira comunitária).
+A auditoria de padrões no histórico encontrou apenas referências às variáveis S3, sem valores de segredos. Arquivos .env e lake/ não são versionados.
+Nenhum dado de teste ou de verificação foi enviado ao RustFS; nenhum workflow real foi acionado.

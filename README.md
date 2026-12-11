@@ -87,6 +87,6 @@ O agendamento real e a publicação ainda estão pendentes. Nunca versionar `.en
 
 ## Documentação acadêmica
 
-[Persona](docs/00_persona.md) · [Objetivos](docs/01_objetivos_negocio.md) · [Spec](specs/spec.md) · [Plano](specs/plan.md) · [Tarefas](specs/tasks.md) · [ATAM](docs/atam.md) · [ADRs](docs/adr/) · [Rastreabilidade](docs/rastreabilidade.md) · [Histórico de prompts](docs/prompts.md) · [Pendências](docs/pendencias_aula08.md).
+[Persona](docs/00_persona.md) · [Objetivos](docs/01_objetivos_negocio.md) · [Spec](specs/spec.md) · [Plano](specs/plan.md) · [Tarefas](specs/tasks.md) · [ATAM](docs/atam.md) · [ADRs](docs/adr/) · [Rastreabilidade](docs/rastreabilidade.md) · [Histórico de prompts](docs/prompts.md) · [Pendências](docs/pendencias_aula08.md) · [Autoauditoria](docs/autoauditoria.md) · [Evidência de execução](docs/evidencias/validacao_2026-12-11.txt).
 
 A documentação formal foi consolidada em 11/12, depois do protótipo de novembro. O Git registra o estado inicial e a revisão antes das correções subsequentes, sem retroagir commits.
