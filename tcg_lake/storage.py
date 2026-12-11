@@ -15,6 +15,14 @@ PARTITION = f"group_id={GROUP_ID}"
 LOG = logging.getLogger(__name__)
 
 
+def assert_write_scope(key: str) -> None:
+    parts = key.split("/")
+    if any(part in {"", ".", ".."} for part in parts) or PARTITION not in parts or any(
+        part.startswith("group_id=") and part != PARTITION for part in parts
+    ):
+        raise ValueError(f"Gravação fora da coleção {GROUP_ID}: {key}")
+
+
 class Lake(Protocol):
     def keys(self, prefix: str) -> list[str]: ...
     def read(self, key: str) -> bytes: ...
@@ -34,6 +42,9 @@ class LocalLake:
         return (self.root / key).read_bytes()
 
     def put(self, key: str, data: bytes, *, immutable: bool = False) -> bool:
+        assert_write_scope(key)
+        if key.startswith("raw/") and not immutable:
+            raise ValueError("Raw exige escrita condicional imutável.")
         target = self.root / key
         target.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".", delete=False) as tmp:
@@ -88,8 +99,9 @@ class S3Lake:
     def put(self, key: str, data: bytes, *, immutable: bool = False) -> bool:
         from botocore.exceptions import ClientError
 
-        if PARTITION not in key.split("/"):
-            raise ValueError(f"Gravação fora da coleção {GROUP_ID}: {key}")
+        assert_write_scope(key)
+        if key.startswith("raw/") and not immutable:
+            raise ValueError("Raw exige escrita condicional imutável.")
         condition = {"IfNoneMatch": "*"} if immutable else {}
         content_type = "application/json" if key.endswith(".json") else "application/octet-stream"
         try:
@@ -109,7 +121,11 @@ def lake_for(target: str, directory: Path | None = None) -> Lake:
     return LocalLake(directory or Path(os.environ.get("TCG_LAKE_DIR", "lake")))
 
 
-def write_parquet(lake: Lake, key: str, table: pa.Table) -> None:
+def write_parquet(lake: Lake, key: str, table: pa.Table, *, contract=None) -> None:
     buffer = pa.BufferOutputStream()
     pq.write_table(table, buffer, compression="zstd")
-    lake.put(key, buffer.getvalue().to_pybytes())
+    data = buffer.getvalue().to_pybytes()
+    if contract is not None:
+        from .contracts import validate_parquet
+        validate_parquet(data, contract)
+    lake.put(key, data)

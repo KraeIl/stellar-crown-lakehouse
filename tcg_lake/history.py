@@ -18,8 +18,8 @@ def import_archive(lake: Lake, directory: Path):
         raise ValueError("Nenhum arquivo AAAA-MM-DD/3/23537/prices no diretório.")
     for file in files:
         day = date.fromisoformat(file.relative_to(directory).parts[0])
-        if day < date(2024, 9, 13):
-            raise ValueError(f"Snapshot anterior ao lançamento da coleção: {day}")
+        if not date(2024, 9, 13) <= day <= date.today():
+            raise ValueError(f"Snapshot fora do período observado da coleção: {day}")
         key = f"{partition('tcgplayer', day)}/prices.json"
         metadata_key = f"{partition('tcgplayer', day)}/origem_historico.json"
         raw = file.read_bytes()

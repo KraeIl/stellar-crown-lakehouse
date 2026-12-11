@@ -55,10 +55,13 @@ def calculate_portfolios(conn, group_id: int, fee: float) -> pa.Table:
     listings = conn.execute(LISTINGS, [group_id]).fetchall()
     if not listings:
         return detail_schema.empty_table()
-    first = listings[0][0]
     start, end = conn.execute(
-        "SELECT min(data), max(data) FROM fato_preco_diario WHERE group_id = ?", [group_id]
+        """SELECT min(data) FILTER (WHERE fonte NOT LIKE '%(histórico)'),
+                  max(data) FROM fato_preco_diario WHERE group_id = ?""", [group_id]
     ).fetchone()
+    if start is None:
+        return detail_schema.empty_table()
+    first = start
     calendar = conn.execute("""
         SELECT data, cotacao_compra, cotacao_venda, taxa_cdi_pct, cdi_publicado, data_ptax
         FROM fato_cambio_diario WHERE data BETWEEN ? AND ? ORDER BY data

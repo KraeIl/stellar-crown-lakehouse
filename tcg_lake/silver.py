@@ -112,11 +112,12 @@ def product(row: dict) -> Product:
                    categoria_selado=category if kind == "selado" else None)
 
 
-def price(row: dict, day: date, key: str) -> Price:
+def price(row: dict, day: date, key: str, *, historical=False) -> Price:
     return Price(data=day, product_id=row["productId"], group_id=GROUP_ID,
                  acabamento=row["subTypeName"].strip(), market_price=row.get("marketPrice"),
                  low_price=row.get("lowPrice"), mid_price=row.get("midPrice"),
-                 high_price=row.get("highPrice"), chave_raw=key)
+                 high_price=row.get("highPrice"), chave_raw=key,
+                 fonte="TCGplayer/TCGCSV (histórico)" if historical else "TCGplayer/TCGCSV")
 
 
 def day_from_key(key: str) -> date:
@@ -137,11 +138,13 @@ def rebuild_silver(lake: Lake) -> None:
     def table(name, filename, rows, *, day=None):
         partition = f"/data={day}" if day else ""
         path = f"silver/{name}/{PARTITION}{partition}/{filename}.parquet"
-        write_parquet(lake, path, pa.Table.from_pylist(rows, schema=SCHEMAS[name]))
+        write_parquet(lake, path, pa.Table.from_pylist(rows, schema=SCHEMAS[name]),
+                      contract=SCHEMAS[name])
 
     products, prices, exchange, interest = {}, {}, {}, {}
     raw_prices = False
-    for key in lake.keys(f"raw/tcgplayer/{PARTITION}"):
+    raw_keys = set(lake.keys(f"raw/tcgplayer/{PARTITION}"))
+    for key in sorted(raw_keys):
         if key.endswith("/products.json"):
             rows = json.loads(lake.read(key))["results"]
             products.update((row["product_id"], row) for row in parse(key, rows, product))
@@ -149,10 +152,20 @@ def rebuild_silver(lake: Lake) -> None:
             day = day_from_key(key)
             rows = json.loads(lake.read(key))["results"]
             raw_prices = True
+            historical = key.removesuffix("prices.json") + "origem_historico.json" in raw_keys
             prices[day] = {(row["product_id"], row["acabamento"]): row
-                           for row in parse(key, rows, lambda item: price(item, day, key))}
+                           for row in parse(key, rows, lambda item: price(item, day, key, historical=historical))}
     if not raw_prices or not products:
         raise ValueError("A reconstrução exige produtos e preços na camada raw da coleção.")
+
+    for day, rows in prices.items():
+        for identity in list(rows):
+            if identity[0] not in products:
+                row = rows.pop(identity)
+                rejects[row["chave_raw"]].append({
+                    "motivo": "product_id sem catálogo observado",
+                    "registro": {**row, "data": str(row["data"])},
+                })
 
     for key in lake.keys(f"raw/bcb_ptax/{PARTITION}"):
         if not key.endswith("/cotacao.json"):

@@ -145,3 +145,107 @@ def test_macro_backfill_keeps_its_own_window(tmp_path):
         f"raw/bcb_cdi/{PARTITION}/data=2026-10-10/cdi_2026-10-09_2026-10-10.json"
     ]
     collect_macro(lake, lambda *_: pytest.fail("Janela já armazenada"), FIRST, end)
+
+
+def test_contract_and_reprocessing(tmp_path):
+    from tcg_lake.contracts import validate_parquet
+    from tcg_lake.silver import SCHEMAS
+
+    lake = LocalLake(tmp_path)
+    fixture_data(lake)
+    rebuild_silver(lake)
+    rebuild_gold(lake, 0.15)
+    original = {key: pq.read_table(pa.BufferReader(lake.read(key)))
+                for prefix in ("silver", "gold", "gold_turma") for key in lake.keys(prefix)}
+    for key, table in original.items():
+        if key.startswith("silver/"):
+            validate_parquet(lake.read(key), SCHEMAS[key.split("/")[1]])
+    rebuild_silver(lake)
+    rebuild_gold(lake, 0.15)
+    for key, old in original.items():
+        assert old.equals(pq.read_table(pa.BufferReader(lake.read(key))))
+    with duckdb.connect() as conn:
+        load_gold(lake, conn)
+        assert conn.execute("""
+            SELECT count(*) FROM fato_preco_diario
+            WHERE chave_raw IS NULL OR data_ptax > data
+        """).fetchone() == (0,)
+        assert conn.execute("""
+            SELECT count(*) FROM (
+                SELECT data, group_id, product_id, acabamento_id
+                FROM fato_preco_diario GROUP BY ALL HAVING count(*) > 1
+            )
+        """).fetchone() == (0,)
+
+
+def test_no_write_outside_collection_or_raw_overwrite(tmp_path):
+    lake = LocalLake(tmp_path)
+    key = f"raw/tcgplayer/{PARTITION}/data=2026-10-09/prices.json"
+    assert lake.put(key, b'first', immutable=True)
+    assert not lake.put(key, b'second', immutable=True)
+    assert lake.read(key) == b'first'
+    with pytest.raises(ValueError, match="Raw"):
+        lake.put(key, b'second')
+    with pytest.raises(ValueError, match="fora"):
+        lake.put("raw/tcgplayer/group_id=99999/a.json", b'x', immutable=True)
+
+
+def test_imported_history_does_not_move_portfolio_start(tmp_path):
+    lake = LocalLake(tmp_path / "lake")
+    root = tmp_path / "archive"
+    source = root / "2026-10-08/3/23537/prices"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b'{"results":[{"productId":1,"subTypeName":"Normal","marketPrice":1}]}')
+    import_archive(lake, root)
+    fixture_data(lake)
+    rebuild_silver(lake)
+    rebuild_gold(lake, 0.15)
+    with duckdb.connect() as conn:
+        load_gold(lake, conn)
+        assert conn.execute("SELECT min(data) FROM fato_preco_diario").fetchone() == (date(2026, 10, 8),)
+        assert conn.execute("SELECT min(data) FROM carteiras_detalhe").fetchone() == (FIRST,)
+
+
+def test_gap_remains_visible(tmp_path):
+    lake = LocalLake(tmp_path)
+    fixture_data(lake)
+    prices = tmp_path / f"raw/tcgplayer/{PARTITION}/data=2026-10-11/prices.json"
+    prices.unlink()
+    rebuild_silver(lake)
+    rebuild_gold(lake, 0.15)
+    with duckdb.connect() as conn:
+        load_gold(lake, conn)
+        frame = read_prices(conn)
+        calendar = conn.table("fato_cambio_diario").df()
+        missing = "2026-10-11"
+        assert sealed_vs_cards(frame, "market_price_brl").loc[missing].isna().all()
+        import pandas as pd
+        assert pd.isna(collection_index(frame, calendar, "market_price_brl").loc[missing, "SCR"])
+
+
+def test_gold_reads_class_silver(tmp_path):
+    lake = LocalLake(tmp_path)
+    fixture_data(lake)
+    rebuild_silver(lake)
+    # Simula o Parquet de um colega já publicado, exclusivamente no diretório de teste.
+    for table in ("colecao", "produto", "preco_diario"):
+        for key in lake.keys(f"silver/{table}/{PARTITION}"):
+            data = pq.read_table(pa.BufferReader(lake.read(key)))
+            index = data.schema.get_field_index("group_id")
+            data = data.set_column(index, "group_id", pa.array([23473] * len(data), type=pa.int32()))
+            if table == "colecao":
+                for name, value in (("sigla", "TWM"), ("nome", "SV06: Twilight Masquerade")):
+                    idx = data.schema.get_field_index(name)
+                    data = data.set_column(idx, name, pa.array([value] * len(data), type=pa.string()))
+            peer = tmp_path / key.replace(PARTITION, "group_id=23473")
+            peer.parent.mkdir(parents=True, exist_ok=True)
+            pq.write_table(data, peer)
+    rebuild_gold(lake, 0.15)
+    with duckdb.connect() as conn:
+        load_gold(lake, conn)
+        frame = read_prices(conn)
+        assert set(frame.group_id) == {23473, 23537}
+        comparison = collection_index(frame, conn.table("fato_cambio_diario").df(), "market_price_brl")
+        assert {"SCR", "TWM", "PTAX"} <= set(comparison.columns)
+        assert set(risk_return(frame, "market_price_brl").colecao) == {"SCR", "TWM"}
+    assert not lake.keys("gold/group_id=23473")

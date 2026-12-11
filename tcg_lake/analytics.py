@@ -54,8 +54,9 @@ def sealed_vs_cards(frame, currency):
     rare = cards(chosen)
     rare = rare[rare.raridade.fillna("").str.casefold().isin(RARE)]
     sealed = chosen[chosen.tipo_produto == "selado"]
-    return pd.concat({"Selados": indexed(sealed.groupby("data")[currency].mean()),
-                      "Cartas Double Rare+": indexed(rare.groupby("data")[currency].sum())}, axis=1)
+    series = pd.concat({"Selados": indexed(sealed.groupby("data")[currency].mean()),
+                        "Cartas Double Rare+": indexed(rare.groupby("data")[currency].sum())}, axis=1)
+    return series.reindex(pd.date_range(frame.data.min(), frame.data.max(), freq="D")).rename_axis("data")
 
 
 def collection_index(frame, calendar, currency):
@@ -71,7 +72,7 @@ def collection_index(frame, calendar, currency):
     fx = calendar.set_index("data").cotacao_venda
     if first in fx.index and pd.notna(fx.loc[first]):
         series["PTAX"] = fx.reindex(series.index) / fx.loc[first] * 100
-    return series
+    return series.reindex(pd.date_range(first, aggregates.index.max(), freq="D")).rename_axis("data")
 
 
 def concentration(frame, currency):

@@ -1,5 +1,7 @@
 import os
 
+from dotenv import load_dotenv
+
 import duckdb
 import plotly.express as px
 import streamlit as st
@@ -9,6 +11,7 @@ from tcg_lake.analytics import (collection_index, concentration, rankings, read_
 from tcg_lake.gold import load_class_portfolios, load_gold
 from tcg_lake.storage import GROUP_ID, lake_for
 
+load_dotenv()
 st.set_page_config(page_title="Stellar Crown | Lakehouse TCG", layout="wide")
 st.title("Stellar Crown")
 st.caption("Preços de Pokémon TCG · Coleção SCR e comparativo da turma")
@@ -52,6 +55,14 @@ field = "market_price_brl" if currency == "BRL" else "market_price"
 if mine.empty:
     st.info("A coleção ainda não tem preços.")
     st.stop()
+days = sorted(mine.data.dt.date.unique())
+st.caption(f"Período observado: {days[0]:%d/%m/%Y} a {days[-1]:%d/%m/%Y} · {len(days)} dias com preço")
+import pandas as pd
+missing = pd.date_range(days[0], days[-1], freq="D").difference(pd.to_datetime(days))
+if len(missing):
+    st.warning("Dias sem coleta: " + ", ".join(day.strftime("%d/%m/%Y") for day in missing))
+if mine.fonte.str.contains("histórico", regex=False).any():
+    st.caption("Histórico importado aparece nas análises. A carteira começa na primeira coleta própria.")
 if mine.data.nunique() < 2:
     st.info("As análises de evolução ficam disponíveis conforme entram novos dias de coleta.")
 if mine[field].isna().all():

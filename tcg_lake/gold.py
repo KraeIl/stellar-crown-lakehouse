@@ -13,6 +13,14 @@ from .storage import GROUP_ID, PARTITION, Lake, S3Lake, write_parquet
 GOLD_PREFIX = f"gold/{PARTITION}"
 TABLES = ("dim_colecao", "dim_produto", "dim_data", "dim_acabamento", "fato_cambio_diario",
           "fato_preco_diario")
+ORDER_BY = {
+    "dim_colecao": "group_id",
+    "dim_produto": "group_id, product_id",
+    "dim_data": "data",
+    "dim_acabamento": "acabamento_id",
+    "fato_cambio_diario": "data",
+    "fato_preco_diario": "data, group_id, product_id, acabamento_id",
+}
 PORTFOLIO_KEY = f"gold_turma/carteira/{PARTITION}/carteira.parquet"
 STAR_SQL = """
 CREATE TABLE dim_colecao AS
@@ -52,7 +60,7 @@ LEFT JOIN cdi ON d.data = cdi.data;
 CREATE TABLE fato_preco_diario AS
 SELECT p.data, p.group_id, p.product_id, a.acabamento_id, p.market_price, p.low_price,
        p.mid_price, p.high_price, c.data_ptax, c.cotacao_venda AS ptax_venda,
-       p.market_price * c.cotacao_venda AS market_price_brl
+       p.market_price * c.cotacao_venda AS market_price_brl, p.chave_raw, p.fonte
 FROM preco_diario p
 JOIN dim_acabamento a USING (acabamento)
 LEFT JOIN fato_cambio_diario c USING (data)
@@ -64,6 +72,7 @@ QUALIFY row_number() OVER (
 
 def _configure_remote(conn, lake: S3Lake) -> None:
     url = urlsplit(os.environ["S3_ENDPOINT"])
+    conn.execute("SET custom_extension_repository='https://extensions.duckdb.org'")
     conn.execute("INSTALL httpfs")
     conn.execute("LOAD httpfs")
     conn.execute("SET allow_persistent_secrets = false")
@@ -131,9 +140,10 @@ def rebuild_gold(lake: Lake, fee: float) -> None:
         build_star(lake, conn)
         result = calculate_portfolios(conn, GROUP_ID, fee)
         for name in TABLES:
-            table = conn.execute(f"SELECT * FROM {name}").to_arrow_table()
+            table = conn.execute(f"SELECT * FROM {name} ORDER BY {ORDER_BY[name]}").to_arrow_table()
             write_parquet(lake, f"{GOLD_PREFIX}/{name}.parquet", table)
-        write_parquet(lake, PORTFOLIO_KEY, result.select(portfolio_schema.names).cast(portfolio_schema))
+        write_parquet(lake, PORTFOLIO_KEY, result.select(portfolio_schema.names).cast(portfolio_schema),
+                      contract=portfolio_schema)
         write_parquet(lake, f"{GOLD_PREFIX}/carteiras_detalhe.parquet", result)
 
 
