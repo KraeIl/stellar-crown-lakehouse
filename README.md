@@ -3,38 +3,90 @@
 Cesar Costa · MBA Engenharia de Dados · Mackenzie
 
 **SV07: Stellar Crown** · SCR · `group_id=23537` · lançamento em 13/09/2024.
-[Enunciado do projeto](https://afonsolelis.github.io/aulas_mackenzie/pages/projeto_data_collection.html)
 
-## Desenvolvimento local
+[Enunciado do projeto](https://afonsolelis.github.io/aulas_mackenzie/pages/projeto_data_collection.html) · [Aula 08 e avaliação](https://afonsolelis.github.io/aulas_mackenzie/aulas/data_collection_and_storage/aula_08_mentoria_e_entrega_do_projeto_final/material/material_aula_08_mentoria_e_entrega_do_projeto_final.html)
 
-Requer Python 3.12. O backend padrão é o diretório local `lake/`.
+## Execução a partir de um clone limpo
+
+Requer Python 3.12; Docker é necessário para a integração MinIO. Todos os comandos abaixo partem da raiz do repositório.
 
 ```bash
-python -m pip install -r requirements.txt pytest
-python -m pytest -q
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+cp .env.example .env
+python -m pytest -ra
 ```
 
-Os testes remontam o lakehouse num diretório temporário com respostas fictícias. Para montar o mesmo cenário local e abrir o dashboard:
+No Windows, ative com `.venv\Scripts\Activate.ps1` e use `Copy-Item .env.example .env`. Os testes usam diretórios temporários, gravações VCR reais da fonte pública e um MinIO descartável quando Docker está disponível. Para exigir a execução de Docker, configure `TCG_REQUIRE_DOCKER=1`, como no CI.
+
+### Demonstração local (dados fictícios)
 
 ```bash
 python -m tests.demo
 TCG_LAKE_DIR=lake/demo python -m streamlit run app.py
 ```
 
-A demonstração usa `lake/demo/`. As datas e os preços da demonstração são fictícios.
+No PowerShell, use `$env:TCG_LAKE_DIR="lake/demo"` antes de iniciar Streamlit. Dados fictícios existem exclusivamente em `lake/demo/` e nos testes, não no S3 da turma.
 
-## Coleta e reconstrução
+### Execução real no RustFS
 
-| Comando após `python -m tcg_lake` | Operação |
+Preencha `S3_ACCESS_KEY` e `S3_SECRET_KEY` no `.env` local, usando as credenciais do professor. O endpoint, região e bucket estão em `.env.example`. Execute a coleta após 20h15 UTC:
+
+```bash
+python -m tcg_lake diario --target s3
+TCG_DASHBOARD_TARGET=s3 python -m streamlit run app.py
+```
+
+No Windows, use `$env:TCG_DASHBOARD_TARGET="s3"` antes de abrir o Streamlit. Para reconstruir Silver e Gold a partir da Raw, execute:
+
+```bash
+python -m tcg_lake reconstruir --target s3
+```
+
+O comando diário coleta catálogo, preços, PTAX e CDI e reconstrói as camadas derivadas. Escrita limitada à partição própria; DuckDB httpfs lê a Silver da turma. O dashboard oferece cinco perguntas e cinco carteiras com R$ 1.000.
+
+## Caminhos no bucket tcg
+
+| Prefixo | Objetos |
 |---|---|
-| `coletar` | Busca catálogo, preços do dia, PTAX e CDI e grava a resposta original |
-| `coletar-macro --inicio AAAA-MM-DD --fim AAAA-MM-DD` | Consulta PTAX e CDI para um intervalo, incluindo câmbio anterior para fins de semana e feriados |
-| `importar-historico --historico-dir ./arquivo-extraido` | Importa snapshots originais já extraídos em `AAAA-MM-DD/3/23537/prices` |
-| `reconstruir` | Regenera a Silver e a Gold a partir do que estiver na Raw |
-| `diario` | Executa a coleta e depois a reconstrução |
+| raw/tcgplayer/group_id=23537/data=AAAA-MM-DD/ | groups.json, products.json, prices.json |
+| raw/bcb_ptax/group_id=23537/data=AAAA-MM-DD/ | cotacao.json |
+| raw/bcb_cdi/group_id=23537/data=AAAA-MM-DD/ | cdi.json; arquivos de janela retroativa quando aplicável |
+| quarentena/<fonte>/group_id=23537/data=AAAA-MM-DD/ | JSON com motivo e registro inválido |
+| silver/colecao/group_id=23537/ | colecao.parquet |
+| silver/produto/group_id=23537/ | produto.parquet |
+| silver/preco_diario/group_id=23537/data=AAAA-MM-DD/ | preco.parquet |
+| silver/cambio_diario/group_id=23537/ | cambio.parquet |
+| silver/cdi_diario/group_id=23537/ | cdi.parquet |
+| gold/group_id=23537/ | dim_colecao, dim_produto, dim_data, dim_acabamento, fato_cambio_diario, fato_preco_diario, carteiras_detalhe (Parquet) |
+| gold_turma/carteira/group_id=23537/ | carteira.parquet |
 
-O endpoint `/tcgplayer/3/23537/prices` do TCGCSV representa o snapshot atual. A importação histórica usa a data do arquivo diário, preserva os bytes originais e pula chaves existentes. Para preços anteriores ao início da coleta é necessário obter snapshots autorizados. O anúncio de suspensão do arquivo no TCGCSV torna a disponibilidade desses dados incerta. A importação não baixa arquivos automaticamente. Para conversão dos dias importados, é necessário coletar PTAX e CDI do período.
+Raw preserva os bytes e recusa sobrescrita, Silver valida tipos com DuckDB antes da publicação. Gold preserva `chave_raw` e a data de referência da PTAX.
 
-O backend remoto exige `--target s3` e as variáveis de `.env.example`. O DuckDB lê a Silver da turma via `httpfs`. O dashboard aceita `TCG_DASHBOARD_TARGET=s3` para abrir as tabelas Gold publicadas. O workflow possui cron às 20:35 UTC, condicionado a `TCG_COLETA_HABILITADA=true`. As chaves ficam em variáveis de ambiente e segredos do CI. A execução e o agendamento em produção estão pendentes.
+## Histórico e lacunas
 
-Veja a [especificação](specs/projeto.md), as [decisões de arquitetura](docs/adr.md) e a [validação](docs/atam.md).
+O endpoint `/tcgplayer/3/23537/prices` representa o snapshot atual. O importador opcional lê snapshots diários autênticos extraídos no formato `AAAA-MM-DD/3/23537/prices`. A procedência é registrada em `origem_historico.json`. A carteira tem início na primeira coleta própria e as análises de preço podem incluir observações anteriores importadas.
+
+```bash
+python -m tcg_lake importar-historico --historico-dir ./arquivo-extraido --target s3
+python -m tcg_lake coletar-macro --inicio AAAA-MM-DD --fim AAAA-MM-DD --target s3
+python -m tcg_lake reconstruir --target s3
+```
+
+Até a revisão local de 11/12/2026, não houve carga real executada por este projeto; foi criado apenas o marcador do prefixo 23537 em 30/11. Não há série real publicada nem datas de coleta própria verificadas neste estágio. O espelho PokeFolio foi identificado como fonte secundária de snapshots do TCGCSV, mas o lote ainda não foi importado. Dias anteriores à primeira coleta ficam sem observação. Após a primeira carga, atualizar esta seção com a lista de datas realmente ausentes e a razão. O dashboard mostra lacunas internas sem interpolar os preços de mercado.
+
+## GitHub Actions
+
+- `testes.yml`: CI em pushes e PRs, com Docker disponível e integração obrigatória.
+- `coleta.yml`: cron às 20h35 UTC (17h35 de São Paulo), execução manual também disponível.
+- Actions Secrets: `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
+- Actions Variables: `S3_ENDPOINT=https://lake-aulas-mackenzie.afonsolelis.tech`, `TCG_COLETA_HABILITADA=true` após a revisão e liberação de produção.
+
+O agendamento real e a publicação ainda estão pendentes. Nunca versionar `.env` nem valores de chaves.
+
+## Documentação acadêmica
+
+[Persona](docs/00_persona.md) · [Objetivos](docs/01_objetivos_negocio.md) · [Spec](specs/spec.md) · [Plano](specs/plan.md) · [Tarefas](specs/tasks.md) · [ATAM](docs/atam.md) · [ADRs](docs/adr/) · [Rastreabilidade](docs/rastreabilidade.md) · [Histórico de prompts](docs/prompts.md) · [Pendências](docs/pendencias_aula08.md).
+
+A documentação formal foi consolidada em 11/12, depois do protótipo de novembro. O Git registra o estado inicial e a revisão antes das correções subsequentes, sem retroagir commits.
