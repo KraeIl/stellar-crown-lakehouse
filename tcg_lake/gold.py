@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import gzip
 import os
+import tempfile
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
+import requests
 
 from .silver import SCHEMAS
 from .storage import GROUP_ID, PARTITION, Lake, S3Lake, write_parquet
@@ -70,11 +74,28 @@ QUALIFY row_number() OVER (
 """
 
 
+def _load_httpfs(conn) -> None:
+    # DuckDB valida a assinatura da extensão oficial ao carregar.
+    conn.execute("SET autoinstall_known_extensions=false")
+    try:
+        conn.execute("LOAD httpfs")
+    except duckdb.Error:
+        version = conn.execute("SELECT version()").fetchone()[0]
+        platform = conn.execute("PRAGMA platform").fetchone()[0]
+        url = f"https://extensions.duckdb.org/{version}/{platform}/httpfs.duckdb_extension.gz"
+        response = requests.get(url, timeout=(10, 60))
+        response.raise_for_status()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "httpfs.duckdb_extension"
+            path.write_bytes(gzip.decompress(response.content))
+            quoted = path.as_posix().replace("'", "''")
+            conn.execute(f"INSTALL '{quoted}'")
+        conn.execute("LOAD httpfs")
+
+
 def _configure_remote(conn, lake: S3Lake) -> None:
     url = urlsplit(os.environ["S3_ENDPOINT"])
-    conn.execute("SET custom_extension_repository='https://extensions.duckdb.org'")
-    conn.execute("INSTALL httpfs")
-    conn.execute("LOAD httpfs")
+    _load_httpfs(conn)
     conn.execute("SET allow_persistent_secrets = false")
     settings = {
         "KEY_ID": os.environ["S3_ACCESS_KEY"], "SECRET": os.environ["S3_SECRET_KEY"],
