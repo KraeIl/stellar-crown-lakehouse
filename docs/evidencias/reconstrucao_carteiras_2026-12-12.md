@@ -1,5 +1,7 @@
 # Reconstrução retrospectiva das carteiras — 12/12/2026
 
+Esta evidência preserva o cálculo original, anterior à revisão 2 da carteira própria. Consulte a [decisão posterior](../adr/003-carteiras.md).
+
 A carga inicial validada contém 40 snapshots históricos autênticos (01/11–10/12) e o primeiro snapshot próprio (11/12). A simulação começa em 01/11, com R$ 1.000 por estratégia. A composição usa exclusivamente os preços e a PTAX conhecidos nessa data, seguindo as regras anteriores de alocação e unidades inteiras.
 
 A reconstrução foi realizada sobre a Gold existente, com a mesma função calculate_portfolios utilizada pelo job diário. Foram publicados e relidos os objetos gold/group_id=23537/carteiras_detalhe.parquet e gold_turma/carteira/group_id=23537/carteira.parquet. O contrato comunitário foi validado antes da publicação.

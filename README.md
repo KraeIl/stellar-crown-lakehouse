@@ -46,6 +46,8 @@ python -m tcg_lake reconstruir --target s3
 
 O comando diário coleta catálogo, preços, PTAX e CDI e reconstrói as camadas derivadas. Escrita limitada à partição própria; DuckDB httpfs lê a Silver da turma. O dashboard oferece cinco perguntas e cinco carteiras com R$ 1.000.
 
+A carteira própria segue a revisão 2 do [ADR-003](docs/adr/003-carteiras.md): até R$ 300 em um selado acessível, até R$ 500 em cinco cartas acessíveis e pelo menos R$ 200 no CDI. A regra anterior e seus resultados permanecem documentados. As quatro carteiras obrigatórias não foram alteradas.
+
 ## Caminhos no bucket tcg
 
 | Prefixo | Objetos |

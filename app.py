@@ -121,6 +121,7 @@ with tabs[4]:
         show_cards(risk, ["image_url", "nome", "acabamento", "colecao", "volatilidade", "retorno", "url"])
 with tabs[5]:
     st.subheader("Carteiras com R$ 1.000")
+    st.caption("Própria: até R$ 300 em um selado acessível, R$ 100 por carta acessível (até cinco) e restante em CDI. Revisão 2 do ADR-003.")
     if portfolios.empty:
         st.info("As carteiras precisam da PTAX aplicável no primeiro dia da coleção.")
     else:

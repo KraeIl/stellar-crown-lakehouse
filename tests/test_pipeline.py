@@ -314,3 +314,22 @@ def test_class_scoreboard_excludes_one_day_and_reports_ties():
     assert len(leaders) == 3
     assert portfolio_comparison(summary, "selado", "cdi") == (1, 1)
     assert drawdown_leaders(summary[summary.colecao == "SCR"]).empty
+
+def test_own_portfolio_diversifies_with_integer_units_and_budget():
+    from decimal import Decimal
+    from tcg_lake.portfolio import own_positions
+
+    def row(pid, price, name):
+        return (FIRST, pid, 1, price, name)
+
+    cards = [row(1, 100, "Fora do orçamento"), row(2, 20, "A"),
+             row(3, 19, "B"), row(4, 11, "C"), row(5, 10, "D"),
+             row(6, 5, "E"), row(7, 2, "F")]
+    sealed = [row(8, 333, "Booster Box"), row(9, 30, "Bundle"),
+              row(10, 10, "Booster")]
+    fx = Decimal("5")
+    holdings, cash = own_positions(cards, sealed, fx)
+    assert [(h.product_id, h.quantity) for h in holdings] == [
+        (9, 2), (2, 1), (3, 1), (4, 1), (5, 2), (6, 4)]
+    assert cash == 250
+    assert own_positions(cards[:1], sealed[:1], fx) == ([], 1000.0)

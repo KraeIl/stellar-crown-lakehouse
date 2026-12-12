@@ -49,6 +49,20 @@ def positions(candidates, allocation, sell_fx):
     return holdings, float(cash)
 
 
+def own_positions(cards, sealed, sell_fx):
+    """Diversificação do ADR-003, revisão 2; candidatos ordenados pelo preço inicial."""
+    def affordable(row, allocation):
+        return Decimal(str(row[3])) * sell_fx <= allocation
+
+    sealed_budget = Decimal(300)
+    card_budget = Decimal(100)
+    selected_sealed = [row for row in sealed if affordable(row, sealed_budget)][:1]
+    selected_cards = [row for row in cards if affordable(row, card_budget)][:5]
+    sealed_holdings, sealed_cash = positions(selected_sealed, sealed_budget, sell_fx)
+    card_holdings, card_cash = positions(selected_cards, card_budget, sell_fx)
+    return sealed_holdings + card_holdings, sealed_cash + card_cash - float(BUDGET)
+
+
 def calculate_portfolios(conn, group_id: int, fee: float) -> pa.Table:
     if not 0 <= fee < 1:
         raise ValueError("A taxa de venda deve estar entre 0 e 1, sem incluir 1.")
@@ -82,7 +96,7 @@ def calculate_portfolios(conn, group_id: int, fee: float) -> pa.Table:
     allocations = {
         "selado": positions([target] if target else [], BUDGET, sell_fx),
         "cesta_raras": positions(selected_cards, Decimal(100), sell_fx),
-        "propria": positions(selected_cards[:5], Decimal(100), sell_fx),
+        "propria": own_positions(cards.values(), sealed.values(), sell_fx),
         "dolar": ([], 0.0),
         "cdi": ([], float(BUDGET)),
     }
