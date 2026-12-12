@@ -26,7 +26,9 @@ def minio(monkeypatch):
         pytest.skip("Docker indisponível para o MinIO descartável")
     access = "fixture-user"
     secret = "fixture-secret-password"
-    with (DockerContainer("quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z")
+    # Build público mantido pelo Coollabsio, fixado pelo digest da release MinIO.
+    image = "ghcr.io/coollabsio/minio@sha256:a4938f37f1be1841b8e7b627ad0207b265345fd0d063e42d7410c78af0e63e68"
+    with (DockerContainer(image)
           .with_env("MINIO_ROOT_USER", access)
           .with_env("MINIO_ROOT_PASSWORD", secret)
           .with_exposed_ports(9000)
