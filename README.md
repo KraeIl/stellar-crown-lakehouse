@@ -83,7 +83,7 @@ Até a revisão local de 11/12/2026, não houve carga real executada por este pr
 - Actions Secrets: `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
 - Actions Variables: `S3_ENDPOINT=https://lake-aulas-mackenzie.afonsolelis.tech`, `TCG_COLETA_HABILITADA=true` após a revisão e liberação de produção.
 
-O agendamento real e a publicação ainda estão pendentes. Nunca versionar `.env` nem valores de chaves.
+O repositório está publicado no GitHub. A validação em CI de 12/12/2026 obteve [12 testes aprovados, incluindo VCR e Testcontainers](https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48930699352). O agendamento e a carga real no RustFS ainda estão pendentes. Nunca versionar `.env` nem valores de chaves.
 
 ## Documentação acadêmica
 

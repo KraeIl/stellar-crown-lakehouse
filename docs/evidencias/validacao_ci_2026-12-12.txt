@@ -1,0 +1,14 @@
+GitHub Actions — 12/12/2026
+Repositório público: https://github.com/KraeIl/stellar-crown-lakehouse
+Workflow: Validação do projeto (testes.yml)
+Commit: 0e39404
+Execução: https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48930699352
+Resultado: 12 passed in 14.72s
+Inclui:
+- tests/integration/test_minio.py: aprovado (MinIO descartável, PUT condicional, isolamento e DuckDB httpfs)
+- tests/integration/test_sources.py: aprovado (VCR)
+- tests/test_pipeline.py: 10 aprovados
+Diagnóstico das tentativas anteriores:
+- 48930370107: registro Quay recusou download da imagem; substituição por imagem pública MinIO mantida por Coollabsio, fixada por digest.
+- 48930532797: instalação da extensão httpfs falhou; ajuste para baixar o arquivo oficial compactado e instalar a extensão assinada.
+A coleta de produção no RustFS continua desativada.

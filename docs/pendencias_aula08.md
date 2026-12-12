@@ -1,6 +1,6 @@
 # Pendências identificadas — revisão de 11/12/2026
 
-1. Antes da publicação: revisar resultados do CI, incluindo Testcontainers/MinIO.
+1. Concluído em 12/12: [CI com 12 testes aprovados, incluindo Testcontainers/MinIO](https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48930699352).
 2. Antes da entrega: importar snapshots legítimos que forem validados e autorizados, coletar catálogo e fontes macro, reconstruir todas as camadas e conferir schemas com dados reais.
 3. Ativar GitHub Actions e verificar execução.
 4. Conferir dashboard com a Silver dos colegas e documentar lacunas.
