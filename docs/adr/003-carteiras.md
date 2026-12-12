@@ -6,3 +6,13 @@ O drawdown exige duas ou mais datas observadas. Uma carteira em seu primeiro dia
 
 ## Carga inicial histórica (12/12/2026)
 A data-base da simulação passa a ser a primeira observação disponível na carga inicial de snapshots autênticos, 01/11/2026. A regra de seleção continua limitada aos preços dessa data, sem antecipação. A coleta própria teve início em 11/12/2026; as observações anteriores são importadas e sua procedência é registrada na Raw. A rotina diária coleta somente o snapshot atual e atualiza os derivados. A carteira é retrospectiva e não representa compras efetivamente realizadas. A regra de unidades inteiras preserva o orçamento: se o ativo escolhido superar a alocação, nenhuma unidade é comprada e o saldo permanece no CDI. O catálogo disponível pode limitar a cobertura dos produtos históricos.
+
+## Revisão 2 — estratégia própria diversificada (12/12/2026)
+
+Decisão aprovada pelo aluno após constatar que a estratégia original não comprava unidades devido ao orçamento. Esta revisão é retrospectiva, documentada antes do primeiro cálculo com a nova regra. A estratégia original e os seus resultados permanecem registrados no histórico Git e na evidência de reconstrução inicial. A revisão não equivale a um ADR anterior ao primeiro cálculo original exigido pelo enunciado; é uma mudança metodológica transparente.
+
+- R$ 300 para o produto selado de maior preço que caiba nesse limite no primeiro dia; comprar a maior quantidade inteira permitida pelo limite. Se nenhum produto for elegível, manter essa parcela em CDI.
+- R$ 500 distribuídos em cinco parcelas independentes de até R$ 100: selecionar até cinco cartas distintas de maior market_price cujo preço unitário em reais caiba na parcela. Comprar a maior quantidade inteira permitida por parcela. Se houver menos de cinco elegíveis, manter o saldo em CDI.
+- R$ 200 reservados ao CDI, além de todo saldo não utilizado nas duas parcelas.
+- Elegibilidade dos preços e quantidades pela PTAX de venda da data-base; desempate por product_id e acabamento_id crescentes, usando o acabamento de maior preço por produto para seleção. Code cards excluídos. A composição fica congelada e não consulta preços posteriores para a seleção.
+- Sem rebalanceamento e sem escolhas baseadas no retorno histórico. Taxa de liquidação e demais regras preservadas. Carteiras obrigatórias, contratos, carga histórica e rotina diária permanecem inalterados.
