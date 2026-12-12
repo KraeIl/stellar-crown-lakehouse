@@ -1,10 +1,10 @@
-# Pendências identificadas — revisão de 11/12/2026
+# Pendências — revisão de 12/12/2026
 
-1. Concluído em 12/12: [CI com 12 testes aprovados, incluindo Testcontainers/MinIO](https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48930699352).
-2. Antes da entrega: importar snapshots legítimos que forem validados e autorizados, coletar catálogo e fontes macro, reconstruir todas as camadas e conferir schemas com dados reais.
-3. Ativar GitHub Actions e verificar execução.
-4. Conferir dashboard com a Silver dos colegas e documentar lacunas.
-5. Enviar repositório público no formulário.
-6. Limitação histórica: a especificação formal não antecedeu o protótipo. Não alterar datas nem fabricar prompts; registrar a limitação na avaliação.
+1. Concluído: CI com 12 testes aprovados, incluindo Testcontainers/MinIO.
+2. Concluído: 40 snapshots históricos, coleta própria de 11/12, PTAX/CDI e reconstrução Raw/Silver/Gold no RustFS.
+3. Concluído: Secrets configurados, cron habilitado e [reconstrução manual real aprovada](https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48934474843). A primeira coleta por cron está prevista para 12/12, às 20h35 UTC.
+4. Concluído: dashboard com dados reais e comparativos da turma; lacunas e premissas registradas no README.
+5. Pendente do aluno: enviar repositório público no formulário.
+6. Limitação histórica: a especificação formal não antecedeu o protótipo. Cronologia registrada sem alteração retroativa.
 
 Prazo do módulo: 12/12/2026 às 23h59.

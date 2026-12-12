@@ -74,7 +74,7 @@ python -m tcg_lake coletar-macro --inicio AAAA-MM-DD --fim AAAA-MM-DD --target s
 python -m tcg_lake reconstruir --target s3
 ```
 
-Até a revisão local de 11/12/2026, não houve carga real executada por este projeto; foi criado apenas o marcador do prefixo 23537 em 30/11. Não há série real publicada nem datas de coleta própria verificadas neste estágio. O espelho PokeFolio foi identificado como fonte secundária de snapshots do TCGCSV, mas o lote ainda não foi importado. Dias anteriores à primeira coleta ficam sem observação. Após a primeira carga, atualizar esta seção com a lista de datas realmente ausentes e a razão. O dashboard mostra lacunas internas sem interpolar os preços de mercado.
+Carga inicial concluída em 12/12/2026: 40 snapshots históricos de 01/11 a 10/12 foram extraídos do [espelho PokeFolio](https://github.com/landonrroy/pokefolio-data/tree/main/data/2026), validados e publicados com procedência. O snapshot próprio de 11/12 foi recuperado da resposta real gravada em VCR nesse dia; o catálogo foi consultado antes da próxima atualização, confirmada em last-updated.txt (11/12, 20:06 UTC). O período publicado de 01/11 a 11/12 possui 41 dias consecutivos, sem lacunas internas. O período anterior a 01/11 está fora do recorte importado. A carteira inicia em 11/12, portanto ainda tem somente um dia próprio. O dashboard mostra lacunas futuras sem interpolar os preços de mercado.
 
 ## GitHub Actions
 
@@ -83,10 +83,20 @@ Até a revisão local de 11/12/2026, não houve carga real executada por este pr
 - Actions Secrets: `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
 - Actions Variables: `S3_ENDPOINT=https://lake-aulas-mackenzie.afonsolelis.tech`, `TCG_COLETA_HABILITADA=true` após a revisão e liberação de produção.
 
-O repositório está publicado no GitHub. A validação em CI de 12/12/2026 obteve [12 testes aprovados, incluindo VCR e Testcontainers](https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48930699352). O agendamento e a carga real no RustFS ainda estão pendentes. Nunca versionar `.env` nem valores de chaves.
+O repositório está publicado no GitHub. A validação em CI de 12/12/2026 obteve [12 testes aprovados, incluindo VCR e Testcontainers](https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48930699352). O agendamento está habilitado e a [reconstrução real no RustFS](https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48934474843) foi concluída com sucesso em 12/12/2026. A primeira coleta diária agendada está prevista para 12/12 às 20h35 UTC, após a atualização da fonte. Para reconstruir manualmente, selecione modo reconstruir ao acionar o workflow. A primeira execução pelo cron ainda não ocorreu. Nunca versionar `.env` nem valores de chaves.
 
 ## Documentação acadêmica
 
 [Persona](docs/00_persona.md) · [Objetivos](docs/01_objetivos_negocio.md) · [Spec](specs/spec.md) · [Plano](specs/plan.md) · [Tarefas](specs/tasks.md) · [ATAM](docs/atam.md) · [ADRs](docs/adr/) · [Rastreabilidade](docs/rastreabilidade.md) · [Histórico de prompts](docs/prompts.md) · [Pendências](docs/pendencias_aula08.md) · [Autoauditoria](docs/autoauditoria.md) · [Evidência de execução](docs/evidencias/validacao_2026-12-11.txt).
 
 A documentação formal foi consolidada em 11/12, depois do protótipo de novembro. O Git registra o estado inicial e a revisão antes das correções subsequentes, sem retroagir commits.
+
+## Evidência de produção (12/12/2026)
+
+- Raw própria: 133 objetos (exclui marcador de pasta). Silver: 45 Parquets; Gold própria: 7 Parquets; Gold turma: 1 Parquet de carteiras.
+- 212 produtos, 13.760 observações de preços, 13.394 valores de mercado não nulos convertidos em BRL.
+- Gold compartilhada: 112.941 observações de 15 coleções. Índice comparável: 13 coleções mais PTAX; placar das carteiras: 11 coleções.
+- Zero duplicidades no fato por chave de negócio e zero PTAX futura. Quarentena própria sem objetos.
+- Dashboard validado via AppTest em BRL e USD, com seis abas e alternância da taxa de venda.
+
+[Validação de produção](docs/evidencias/validacao_producao_2026-12-12.md) · [Resultados de CI](docs/evidencias/validacao_ci_2026-12-12.txt).
