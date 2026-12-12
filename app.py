@@ -3,10 +3,12 @@ import os
 from dotenv import load_dotenv
 
 import duckdb
+import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from tcg_lake.analytics import (collection_index, concentration, rankings, read_prices,
+from tcg_lake.analytics import (class_portfolio_summary, collection_index, concentration,
+                                drawdown_leaders, portfolio_comparison, rankings, read_prices,
                                 risk_return, sealed_vs_cards)
 from tcg_lake.gold import load_class_portfolios, load_gold
 from tcg_lake.storage import GROUP_ID, lake_for
@@ -27,19 +29,7 @@ def read_dashboard(target):
             read_prices(conn),
             conn.table("fato_cambio_diario").df(),
             conn.table("carteiras_detalhe").df(),
-            conn.execute("""
-                WITH daily AS (
-                    SELECT *, max(valor_brl) OVER (PARTITION BY group_id, carteira ORDER BY data) AS pico
-                    FROM carteiras_turma
-                ), summary AS (
-                    SELECT group_id, carteira, arg_max(retorno_acumulado, data) AS retorno,
-                           min(valor_brl / nullif(pico, 0) - 1) AS drawdown
-                    FROM daily GROUP BY group_id, carteira
-                )
-                SELECT s.group_id, coalesce(c.sigla, cast(s.group_id AS VARCHAR)) AS colecao,
-                       s.carteira, s.retorno, s.drawdown
-                FROM summary s LEFT JOIN dim_colecao c USING (group_id)
-            """).df(),
+            class_portfolio_summary(conn),
         )
 
 
@@ -57,7 +47,6 @@ if mine.empty:
     st.stop()
 days = sorted(mine.data.dt.date.unique())
 st.caption(f"Período observado: {days[0]:%d/%m/%Y} a {days[-1]:%d/%m/%Y} · {len(days)} dias com preço")
-import pandas as pd
 missing = pd.date_range(days[0], days[-1], freq="D").difference(pd.to_datetime(days))
 if len(missing):
     st.warning("Dias sem coleta: " + ", ".join(day.strftime("%d/%m/%Y") for day in missing))
@@ -144,20 +133,54 @@ with tabs[5]:
         cdi = closing.loc[closing.carteira == "cdi", value].iloc[0]
         closing["retorno"] = closing[value] / 1000 - 1
         closing["excesso"] = (closing[value] - cdi) / 1000
-        drawdowns = portfolios.groupby("carteira")[value].apply(lambda v: (v / v.cummax() - 1).min())
+        observed = portfolios.groupby("carteira").data.nunique()
+        drawdowns = portfolios.sort_values("data").groupby("carteira")[value].apply(
+            lambda v: (v / v.cummax() - 1).min()
+        ).where(observed >= 2)
         closing["perda_maxima"] = closing.carteira.map(drawdowns)
+        if (observed < 2).any():
+            st.caption("Perda máxima indisponível para carteiras com apenas um dia observado.")
         st.dataframe(closing[["carteira", value, "retorno", "excesso", "perda_maxima",
                               "dias_preco_carregado", "composicao"]], hide_index=True,
                      column_config={k: pct for k in ("retorno", "excesso", "perda_maxima")})
     if not class_summary.empty:
         st.markdown("**Placar da turma**")
-        board = class_summary.pivot(index="colecao", columns="carteira", values="retorno")
+        labels = {"selado": "Selado", "cesta_raras": "Cesta de raras", "propria": "Própria",
+                  "dolar": "Dólar", "cdi": "CDI"}
         left, center, right = st.columns(3)
-        if {"selado", "cdi"} <= set(board):
-            left.metric("Selados que superaram o CDI", int((board.selado > board.cdi).sum()))
-        if {"cesta_raras", "dolar"} <= set(board):
-            center.metric("Cestas que superaram o dólar", int((board.cesta_raras > board.dolar).sum()))
-        best = class_summary.loc[class_summary.drawdown.idxmax()] if class_summary.drawdown.notna().any() else None
-        if best is not None:
-            right.metric("Menor perda máxima", f"{best.colecao} · {abs(best.drawdown):.1%}")
-        st.dataframe(class_summary, hide_index=True, column_config={"retorno": pct, "drawdown": pct})
+        selados, total_selados = portfolio_comparison(class_summary, "selado", "cdi")
+        cestas, total_cestas = portfolio_comparison(class_summary, "cesta_raras", "dolar")
+        left.metric("Selados que superaram o CDI", f"{selados} / {total_selados}" if total_selados else "—")
+        center.metric("Cestas que superaram o dólar", f"{cestas} / {total_cestas}" if total_cestas else "—")
+        leaders = drawdown_leaders(class_summary)
+        if leaders.empty:
+            right.metric("Menor perda máxima", "—")
+        elif len(leaders) == 1:
+            best = leaders.iloc[0]
+            right.metric("Menor perda máxima", f"{abs(best.drawdown):.1%}")
+            right.caption(f"{best.colecao} · {labels.get(best.carteira, best.carteira)}")
+        else:
+            right.metric("Menor perda máxima", f"{abs(leaders.drawdown.iloc[0]):.1%}")
+            right.caption(f"Empate entre {len(leaders)} carteiras")
+        st.caption("O placar compara cada carteira em seu período observado. As duas comparações "
+                   "de retorno exigem datas inicial e final iguais dentro da coleção. "
+                   "Carteiras com menos de dois dias não entram nos indicadores.")
+        if not leaders.empty:
+            names = ", ".join(f"{row.colecao} ({labels.get(row.carteira, row.carteira)})"
+                              for row in leaders.itertuples(index=False))
+            st.caption(f"Menor perda máxima observada: {names}.")
+        board = class_summary.copy()
+        board["carteira"] = board.carteira.map(labels).fillna(board.carteira)
+        board["situacao"] = board.dias_observados.map(
+            lambda days: "Histórico insuficiente" if days < 2 else "Comparável no próprio período"
+        )
+        board = board[["colecao", "carteira", "inicio", "fim", "dias_observados",
+                       "retorno", "drawdown", "situacao", "group_id"]]
+        st.dataframe(board, hide_index=True, column_config={
+            "colecao": "Coleção", "carteira": "Estratégia",
+            "inicio": st.column_config.DateColumn("Início", format="DD/MM/YYYY"),
+            "fim": st.column_config.DateColumn("Fim", format="DD/MM/YYYY"),
+            "dias_observados": "Dias", "retorno": st.column_config.NumberColumn("Retorno", format="percent"),
+            "drawdown": st.column_config.NumberColumn("Perda máxima", format="percent"),
+            "situacao": "Situação", "group_id": "ID da coleção",
+        })

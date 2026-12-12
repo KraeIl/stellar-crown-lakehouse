@@ -270,3 +270,37 @@ def test_real_ptax_closing_label(tmp_path):
     assert closing["boletim"] == "Fechamento"
     assert closing["cotacao_venda"] == 5.7407
     assert closing["chave_raw"] == path
+
+
+def test_class_scoreboard_excludes_one_day_and_reports_ties():
+    from tcg_lake.analytics import class_portfolio_summary, drawdown_leaders, portfolio_comparison
+
+    with duckdb.connect() as conn:
+        conn.execute("""
+            CREATE TABLE dim_colecao AS SELECT * FROM (VALUES
+                (23537, 'SCR'), (23651, 'SSP'), (23821, 'PRE')
+            ) t(group_id, sigla);
+            CREATE TABLE carteiras_turma AS SELECT * FROM (VALUES
+                (23537, 'selado', DATE '2026-12-11', 850.0, -0.15),
+                (23651, 'selado', DATE '2026-12-09', 1000.0, 0.0),
+                (23651, 'selado', DATE '2026-12-10', 900.0, -0.10),
+                (23651, 'selado', DATE '2026-12-11', 1100.0, 0.10),
+                (23651, 'cdi', DATE '2026-12-09', 1000.0, 0.0),
+                (23651, 'cdi', DATE '2026-12-11', 1001.0, 0.001),
+                (23821, 'cdi', DATE '2026-12-09', 1000.0, 0.0),
+                (23821, 'cdi', DATE '2026-12-10', 1001.0, 0.001),
+                (23821, 'selado', DATE '2026-12-10', 1000.0, 0.0),
+                (23821, 'selado', DATE '2026-12-11', 1002.0, 0.002)
+            ) t(group_id, carteira, data, valor_brl, retorno_acumulado);
+        """)
+        summary = class_portfolio_summary(conn)
+    scr = summary[summary.colecao == "SCR"].iloc[0]
+    assert scr.dias_observados == 1
+    assert scr.retorno == pytest.approx(-0.15)
+    assert scr.drawdown != scr.drawdown  # NaN: não há queda entre observações
+    assert summary[(summary.colecao == "SSP") & (summary.carteira == "selado")].drawdown.iloc[0] == pytest.approx(-0.10)
+    leaders = drawdown_leaders(summary)
+    assert set(leaders.colecao) == {"SSP", "PRE"}
+    assert len(leaders) == 3
+    assert portfolio_comparison(summary, "selado", "cdi") == (1, 1)
+    assert drawdown_leaders(summary[summary.colecao == "SCR"]).empty

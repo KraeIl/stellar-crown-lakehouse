@@ -109,3 +109,47 @@ def risk_return(frame, currency):
                        "volatilidade": daily.std(), "retorno": prices.iloc[-1] / prices.iloc[0] - 1,
                        "image_url": last.image_url, "url": last.url})
     return pd.DataFrame(result)
+
+
+def class_portfolio_summary(conn):
+    return conn.execute("""
+        WITH daily AS (
+            SELECT *, max(valor_brl) OVER (
+                PARTITION BY group_id, carteira ORDER BY data
+            ) AS pico
+            FROM carteiras_turma
+            WHERE valor_brl IS NOT NULL
+        ), summary AS (
+            SELECT group_id, carteira,
+                   min(data) AS inicio, max(data) AS fim,
+                   count(DISTINCT data) AS dias_observados,
+                   arg_max(retorno_acumulado, data) AS retorno,
+                   CASE WHEN count(DISTINCT data) >= 2
+                        THEN min(valor_brl / nullif(pico, 0) - 1)
+                   END AS drawdown
+            FROM daily GROUP BY group_id, carteira
+        )
+        SELECT s.group_id, coalesce(c.sigla, cast(s.group_id AS VARCHAR)) AS colecao,
+               s.carteira, s.inicio, s.fim, s.dias_observados, s.retorno, s.drawdown
+        FROM summary s LEFT JOIN dim_colecao c USING (group_id)
+        ORDER BY s.group_id, s.carteira
+    """).df()
+
+
+def portfolio_comparison(summary, strategy, benchmark):
+    columns = ["group_id", "inicio", "fim"]
+    valid = summary[(summary.dias_observados >= 2) & summary.retorno.notna()]
+    pairs = valid[valid.carteira == strategy].merge(
+        valid[valid.carteira == benchmark], on=columns, suffixes=("_carteira", "_referencia")
+    )
+    return int((pairs.retorno_carteira > pairs.retorno_referencia).sum()), len(pairs)
+
+
+def drawdown_leaders(summary):
+    valid = summary[(summary.dias_observados >= 2) & summary.drawdown.notna()]
+    if valid.empty:
+        return valid
+    best = valid.drawdown.max()
+    return valid[(valid.drawdown - best).abs() <= 1e-10].sort_values(
+        ["colecao", "carteira", "group_id"]
+    )
