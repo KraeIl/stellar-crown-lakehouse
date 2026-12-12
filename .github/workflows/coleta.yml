@@ -1,6 +1,15 @@
 name: Coleta diária Stellar Crown
 on:
   workflow_dispatch:
+    inputs:
+      modo:
+        description: "Operação a executar"
+        type: choice
+        options:
+          - diario
+          - reconstruir
+        default: diario
+        required: true
   schedule:
     - cron: '35 20 * * *'
 permissions:
@@ -26,4 +35,7 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt
-      - run: python -m tcg_lake diario --target s3
+      - name: Executar pipeline
+        env:
+          TCG_MODO: ${{ inputs.modo || 'diario' }}
+        run: python -m tcg_lake "$TCG_MODO" --target s3
