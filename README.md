@@ -66,7 +66,7 @@ Raw preserva os bytes e recusa sobrescrita, Silver valida tipos com DuckDB antes
 
 ## Histórico e lacunas
 
-O endpoint `/tcgplayer/3/23537/prices` representa o snapshot atual. O importador opcional lê snapshots diários autênticos extraídos no formato `AAAA-MM-DD/3/23537/prices`. A procedência é registrada em `origem_historico.json`. A carteira tem início na primeira coleta própria e as análises de preço podem incluir observações anteriores importadas.
+O endpoint `/tcgplayer/3/23537/prices` representa o snapshot atual. O importador opcional lê snapshots diários autênticos extraídos no formato `AAAA-MM-DD/3/23537/prices`. A procedência é registrada em `origem_historico.json`. A carga inicial histórica define a primeira data disponível para a carteira simulada e as análises. A rotina diária acrescenta somente o snapshot atual e atualiza as camadas derivadas.
 
 ```bash
 python -m tcg_lake importar-historico --historico-dir ./arquivo-extraido --target s3
@@ -74,7 +74,7 @@ python -m tcg_lake coletar-macro --inicio AAAA-MM-DD --fim AAAA-MM-DD --target s
 python -m tcg_lake reconstruir --target s3
 ```
 
-Carga inicial concluída em 12/12/2026: 40 snapshots históricos de 01/11 a 10/12 foram extraídos do [espelho PokeFolio](https://github.com/landonrroy/pokefolio-data/tree/main/data/2026), validados e publicados com procedência. O snapshot próprio de 11/12 foi recuperado da resposta real gravada em VCR nesse dia; o catálogo foi consultado antes da próxima atualização, confirmada em last-updated.txt (11/12, 20:06 UTC). O período publicado de 01/11 a 11/12 possui 41 dias consecutivos, sem lacunas internas. O período anterior a 01/11 está fora do recorte importado. A carteira inicia em 11/12, portanto ainda tem somente um dia próprio. O dashboard mostra lacunas futuras sem interpolar os preços de mercado.
+Carga inicial concluída em 12/12/2026: 40 snapshots históricos de 01/11 a 10/12 foram extraídos do [espelho PokeFolio](https://github.com/landonrroy/pokefolio-data/tree/main/data/2026), validados e publicados com procedência. O snapshot próprio de 11/12 foi recuperado da resposta real gravada em VCR nesse dia; o catálogo foi consultado antes da próxima atualização, confirmada em last-updated.txt (11/12, 20:06 UTC). O período publicado de 01/11 a 11/12 possui 41 dias consecutivos, sem lacunas internas. O período anterior a 01/11 está fora do recorte importado. A carteira é uma simulação retrospectiva iniciada em 01/11, com composição escolhida exclusivamente pelos preços dessa data. A coleta própria foi iniciada em 11/12; o histórico anterior veio da carga inicial. O dashboard mostra lacunas futuras sem interpolar os preços de mercado.
 
 ## GitHub Actions
 
@@ -99,4 +99,4 @@ A documentação formal foi consolidada em 11/12, depois do protótipo de novemb
 - Zero duplicidades no fato por chave de negócio e zero PTAX futura. Quarentena própria sem objetos.
 - Dashboard validado via AppTest em BRL e USD, com seis abas e alternância da taxa de venda.
 
-[Validação de produção](docs/evidencias/validacao_producao_2026-12-12.md) · [Resultados de CI](docs/evidencias/validacao_ci_2026-12-12.txt).
+[Validação de produção](docs/evidencias/validacao_producao_2026-12-12.md) · [Reconstrução retrospectiva das carteiras](docs/evidencias/reconstrucao_carteiras_2026-12-12.md) · [Resultados de CI](docs/evidencias/validacao_ci_2026-12-12.txt).

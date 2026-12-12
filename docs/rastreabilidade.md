@@ -11,7 +11,7 @@ Estado em 12/12/2026. Atendido indica evidência registrada; a primeira execuç�
 | RF-05 — Construir modelo estrela de todas as coleções | OBJ-03 | ADR-002 | gold.py | test_contract_and_reprocessing, test_gold_reads_class_silver | Atendido em produção: 15 coleções |
 | RF-06 — Responder perguntas 1, 2 e 4 | OBJ-02 | ADR-002 | analytics.py, app.py | test_local_pipeline, test_gap_remains_visible | Atendido em produção |
 | RF-07 — Responder perguntas 3 e 5 | OBJ-03 | ADR-002 | analytics.py, app.py | test_gold_reads_class_silver | Atendido em produção: dashboard e comparativos |
-| RF-08 — Simular as cinco carteiras | OBJ-04 | ADR-003 | portfolio.py, app.py | test_local_pipeline, test_imported_history_does_not_move_portfolio_start, test_class_scoreboard_excludes_one_day_and_reports_ties | Atendido em produção |
+| RF-08 — Simular as cinco carteiras | OBJ-04 | ADR-003 | portfolio.py, app.py | test_local_pipeline, test_initial_history_sets_portfolio_start_without_lookahead, test_class_scoreboard_excludes_one_day_and_reports_ties | Atendido em produção |
 | RF-09 — Publicar o contrato comum das carteiras | OBJ-04 | ADR-003 | gold.py, portfolio.py, contracts.py | test_local_pipeline, test_contract_and_reprocessing | Atendido em produção: contrato publicado |
 | RF-10 — Importar histórico disponível com procedência | OBJ-01 | ADR-001 | history.py, collect.py | test_archive_keeps_day_and_original, test_macro_backfill_keeps_its_own_window | Atendido em produção: 40 snapshots |
 | RNF-01 — Reconstruir sem duplicação | OBJ-05 | ADR-002 | __main__.py, silver.py, gold.py | test_contract_and_reprocessing | Atendido em CI |
@@ -22,7 +22,7 @@ Estado em 12/12/2026. Atendido indica evidência registrada; a primeira execuç�
 ## Lacunas
 
 - Primeiro disparo por cron ainda não ocorreu, previsto para 12/12 às 20h35 UTC.
-- A carteira própria tem um dia de avaliação (11/12) por iniciar na coleta própria.
+- A carteira é simulada desde 01/11 segundo a decisão de carga inicial; a coleta própria diária começou em 11/12.
 - Envio do formulário pelo aluno.
 - Ordem SDD: documentos formais foram consolidados depois do protótipo existente; as correções seguem a especificação registrada em commit anterior. Histórico real em docs/prompts.md.
 

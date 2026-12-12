@@ -51,7 +51,7 @@ missing = pd.date_range(days[0], days[-1], freq="D").difference(pd.to_datetime(d
 if len(missing):
     st.warning("Dias sem coleta: " + ", ".join(day.strftime("%d/%m/%Y") for day in missing))
 if mine.fonte.str.contains("histórico", regex=False).any():
-    st.caption("Histórico importado aparece nas análises. A carteira começa na primeira coleta própria.")
+    st.caption("A carga inicial contém snapshots históricos reais. As carteiras são simuladas desde a primeira data disponível.")
 if mine.data.nunique() < 2:
     st.info("As análises de evolução ficam disponíveis conforme entram novos dias de coleta.")
 if mine[field].isna().all():
@@ -138,6 +138,11 @@ with tabs[5]:
             lambda v: (v / v.cummax() - 1).min()
         ).where(observed >= 2)
         closing["perda_maxima"] = closing.carteira.map(drawdowns)
+        empty_holdings = closing.composicao.eq("")
+        cash_labels = {"selado": "Caixa em CDI (nenhuma unidade)", "cesta_raras": "Caixa em CDI (nenhuma unidade)",
+                       "propria": "Caixa em CDI (nenhuma unidade)", "cdi": "Caixa remunerado pelo CDI",
+                       "dolar": "Dólares mantidos em caixa"}
+        closing.loc[empty_holdings, "composicao"] = closing.loc[empty_holdings, "carteira"].map(cash_labels)
         if (observed < 2).any():
             st.caption("Perda máxima indisponível para carteiras com apenas um dia observado.")
         st.dataframe(closing[["carteira", value, "retorno", "excesso", "perda_maxima",

@@ -11,7 +11,7 @@ Referência: seções 3, 4, 7 e 11 do [material da Aula 08](https://afonsolelis.
 | Gold | Validada em produção | 112.941 observações de 15 coleções, sem duplicidades ou PTAX futura |
 | Reprocessamento | Validado localmente | Duas reconstruções produzem tabelas equivalentes |
 | Dashboard | Validado em produção | AppTest com RustFS, seis abas, BRL/USD e taxa; 13 coleções no índice comparável |
-| Carteiras | Publicadas | Cinco carteiras próprias em 11/12, contrato e placar da turma validados |
+| Carteiras | Publicadas | Cinco estratégias simuladas desde 01/11 com a carga inicial; contrato e placar da turma validados |
 | Testes | Validado em CI | [12 testes aprovados](https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48930699352), incluindo VCR e Testcontainers |
 | Rastreabilidade | Presente | docs/rastreabilidade.md com linha por requisito |
 | Ordem SDD | Parcial | Protótipo antecede consolidação formal, sem retroagir commits; limitação prevista na avaliação |

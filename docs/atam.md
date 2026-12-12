@@ -28,7 +28,7 @@
 - CDI: publicação pode atrasar. Zero em fins de semana e feriados; enquanto a taxa útil não estiver publicada, o resultado mais recente é provisório.
 - Acabamento: selecionar o maior preço em análises de um exemplar por carta simplifica agregação, mas a mudança de acabamento pode alterar o índice.
 - Comparativos da turma: janela-base com maior cobertura simultânea aumenta comparabilidade, mas não garante inclusão de todas as séries incompletas; os dados continuam segregados por coleção.
-- Arquivo histórico: melhora cobertura quando genuíno, acrescenta dependência externa e exige procedência; a composição da carteira usa a coleta própria.
+- Arquivo histórico: melhora cobertura quando genuíno, acrescenta dependência externa e exige procedência; a composição da carteira usa a primeira data do histórico validado na carga inicial, sem preços futuros.
 - Imutabilidade: evita perda de evidência, mas uma falha de coleta não pode ser preenchida por preço atual rotulado com data anterior. Reprocessamento trabalha sobre o que existe.
 - Segurança: segredo fora do repositório, escopo de escrita restrito no software. O acesso compartilhado do professor é mais amplo que a aplicação.
 - DuckDB remoto e MinIO: CI verificou httpfs e PUT condicional em MinIO descartável ([execução aprovada](https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48930699352)). Execução no RustFS [validada em 12/12](https://github.com/KraeIl/stellar-crown-lakehouse/actions/runs/48934474843).

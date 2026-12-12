@@ -191,20 +191,30 @@ def test_no_write_outside_collection_or_raw_overwrite(tmp_path):
         lake.put("raw/tcgplayer/group_id=99999/a.json", b'x', immutable=True)
 
 
-def test_imported_history_does_not_move_portfolio_start(tmp_path):
+def test_initial_history_sets_portfolio_start_without_lookahead(tmp_path):
     lake = LocalLake(tmp_path / "lake")
     root = tmp_path / "archive"
     source = root / "2026-10-08/3/23537/prices"
     source.parent.mkdir(parents=True)
     source.write_bytes(b'{"results":[{"productId":1,"subTypeName":"Normal","marketPrice":1}]}')
     import_archive(lake, root)
+    lake.put(f"raw/bcb_ptax/{PARTITION}/data=2026-10-08/cotacao.json",
+             b'{"value":[{"tipoBoletim":"Fechamento PTAX","cotacaoCompra":4.99,'
+             b'"cotacaoVenda":5.0,"dataHoraCotacao":"2026-10-08 13:00:00"}]}', immutable=True)
     fixture_data(lake)
     rebuild_silver(lake)
     rebuild_gold(lake, 0.15)
     with duckdb.connect() as conn:
         load_gold(lake, conn)
-        assert conn.execute("SELECT min(data) FROM fato_preco_diario").fetchone() == (date(2026, 10, 8),)
-        assert conn.execute("SELECT min(data) FROM carteiras_detalhe").fetchone() == (FIRST,)
+        initial = date(2026, 10, 8)
+        assert conn.execute("SELECT min(data) FROM fato_preco_diario").fetchone() == (initial,)
+        assert conn.execute("SELECT min(data), max(data), count(*) FROM carteiras_detalhe").fetchone() == (
+            initial, date(2026, 10, 13), 30)
+        own = conn.execute("""
+            SELECT DISTINCT composicao FROM carteiras_detalhe WHERE carteira='propria'
+        """).fetchall()
+        assert len(own) == 1
+        assert "Carta A" in own[0][0] and "Carta B" not in own[0][0]
 
 
 def test_gap_remains_visible(tmp_path):

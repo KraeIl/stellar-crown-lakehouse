@@ -41,4 +41,4 @@ A observação própria de 11/12 tem 336 linhas, recuperadas da resposta TCGCSV 
 - Análises: 41 linhas elegíveis de ranking; 41 dias no índice Selados × Cartas; 13 coleções e PTAX no índice comparável; 125 linhas de participação por raridade; 488 observações de risco/retorno.
 - A janela inicial do índice usa a maior cobertura conjunta, o que exclui duas coleções sem preço válido nessa data. A Gold preserva as 15 coleções.
 
-O intervalo publicado não tem lacunas internas de data. A carteira própria inicia em 11/12, portanto contém uma observação por estratégia; o histórico importado é usado nas análises de preços, mantendo a regra de início da carteira na coleta própria.
+O intervalo publicado não tem lacunas internas de data. Na primeira execução de produção documentada acima, a carteira iniciou em 11/12 com uma observação por estratégia. Após essa execução, a data-base foi alterada para 01/11, conforme ADR-003 e evidência complementar de reconstrução retrospectiva. Os números desta página registram a primeira execução e não são as contagens atualizadas das carteiras.
