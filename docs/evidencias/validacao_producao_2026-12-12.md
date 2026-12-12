@@ -34,7 +34,7 @@ A observação própria de 11/12 tem 336 linhas, recuperadas da resposta TCGCSV 
 | Linhas de carteira comunitária total | 1.695 |
 | Coleções na carteira comunitária | 11 |
 
-- A listagem da Raw confirmou as 133 chaves. Foram conferidas amostras dos objetos originais byte a byte.
+- A listagem da Raw confirmou as 133 chaves. Após a publicação, todos os 133 objetos originais foram lidos e comparados byte a byte com o lote local. Backup ZIP verificado, mantido fora do Git. A [listagem dos 186 objetos próprios](listagem_s3_2026-12-12.txt) foi registrada.
 - Os 45 Parquets próprios da Silver remota foram comparados com as tabelas validadas localmente, com igualdade de dados e schema.
 - O contrato Arrow de carteira comunitária foi conferido antes da publicação e novamente após a leitura do objeto real.
 - Dashboard Streamlit validado com AppTest no backend S3: seis abas sem exceção, BRL e USD, alternância da taxa de venda.
