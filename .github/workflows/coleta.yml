@@ -10,8 +10,8 @@ on:
           - reconstruir
         default: diario
         required: true
-  schedule:
-    - cron: '35 20 * * *'
+  # Coleta automática pausada em 14/12/2026, após a entrega.
+  # Para retomar: schedule com cron '35 20 * * *'.
 permissions:
   contents: read
 concurrency:
